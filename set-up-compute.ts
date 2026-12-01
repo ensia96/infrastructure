@@ -1,8 +1,5 @@
-import { PROJECT } from "@/config";
+import { INSTANCE_OPTIONS, PROJECT } from "@/config";
 import * as oci from "@pulumi/oci";
-
-const IMAGE_NAME = "Canonical-Ubuntu-24.04-aarch64-2026.09.18-0";
-const SHAPE = "VM.Standard.A1.Flex";
 
 type SetUpComputeArgs = {
   compartment: oci.identity.Compartment;
@@ -17,52 +14,26 @@ export function setUpCompute({
   privateSubnet,
   volume,
 }: SetUpComputeArgs) {
-  const imageId = oci.core
-    .getImagesOutput({
-      compartmentId: compartment.id,
-      displayName: IMAGE_NAME,
-      shape: SHAPE,
-      state: "AVAILABLE",
-    })
-    .images.apply((images) => {
-      if (images.length !== 1)
-        throw new Error(`Expected one image: ${IMAGE_NAME}`);
-      return images[0].id;
-    });
-
   const mainInstance = new oci.core.Instance(
     "main",
     {
+      agentConfig: INSTANCE_OPTIONS.AGENT_CONFIG,
       availabilityDomain: volume.availabilityDomain,
       compartmentId: compartment.id,
       createVnicDetails: {
         assignPublicIp: "false",
-        displayName: `${PROJECT}-virtual-network-interface-card-main`,
         nsgIds: [mainNetworkSecurityGroup.id],
         subnetId: privateSubnet.id,
       },
-      displayName: `${PROJECT}-instance-dokploy`,
-      launchOptions: {
-        isConsistentVolumeNamingEnabled: true,
-        networkType: "PARAVIRTUALIZED",
-      },
+      displayName: `${PROJECT}-instance-main`,
       launchVolumeAttachments: [
-        {
-          device: "/dev/oracleoci/oraclevdb",
-          isReadOnly: false,
-          type: "paravirtualized",
-          volumeId: volume.id,
-        },
+        { type: "paravirtualized", volumeId: volume.id },
       ],
-      shape: SHAPE,
+      shape: INSTANCE_OPTIONS.ARM.SHAPE,
       shapeConfig: { memoryInGbs: 12, ocpus: 2 },
-      sourceDetails: { sourceId: imageId, sourceType: "image" },
+      sourceDetails: INSTANCE_OPTIONS.ARM.SOURCE_DETAILS(compartment.id),
     },
-    {
-      additionalSecretOutputs: ["metadata", "extendedMetadata"],
-      deleteBeforeReplace: true,
-      replaceOnChanges: ["displayName", "sourceDetails.sourceId"],
-    },
+    { deleteBeforeReplace: true, replaceOnChanges: ["sourceDetails.sourceId"] },
   );
 
   return { mainInstance };
