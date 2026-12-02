@@ -40,3 +40,19 @@ jobs:
           stack-name: main
           pulumi-version: 3.276.0
           upsert: true
+      - run: pipx install oci-cli==3.97.1
+      - shell: bash
+        env:
+          OCI_CLI_TENANCY: ${{ secrets.TENANCY_OCID }}
+          OCI_CLI_USER: ${{ secrets.USER_OCID }}
+          OCI_CLI_FINGERPRINT: ${{ secrets.FINGERPRINT }}
+          OCI_CLI_REGION: ${{ secrets.REGION }}
+          OCI_CLI_KEY_CONTENT: ${{ secrets.PRIVATE_KEY }}
+        run: |
+          OCI_CLI_KEY_CONTENT="${OCI_CLI_KEY_CONTENT//\\n/$'\n'}"
+          lookup_id() { oci "$@" --all --query 'data[].id' | jq -ers 'add | select(length == 1) | .[0] | strings | select(. != "")'; }
+          cid=$(lookup_id iam compartment list --compartment-id "$OCI_CLI_TENANCY" --name platform --lifecycle-state ACTIVE)
+          vm=$(lookup_id compute instance list --compartment-id "$cid" --display-name platform-instance-main --lifecycle-state RUNNING)
+          oci instance-agent command create --compartment-id "$cid" --timeout-in-seconds 30 --no-retry \
+            --target "$(jq -nc --arg id "$vm" '{instanceId:$id}')" \
+            --content '{"source":{"sourceType":"TEXT","text":"test -r /etc/os-release"}}' --query data.id --raw-output | grep '^ocid1\.'
