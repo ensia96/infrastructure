@@ -1,5 +1,6 @@
 import { EMAIL, PROJECT, TENANCY_OCID } from "@/config";
 import * as oci from "@pulumi/oci";
+import { all } from "@pulumi/pulumi";
 
 export function setUpFoundation() {
   const budget = new oci.budget.Budget("main", {
@@ -75,6 +76,25 @@ export function setUpFoundation() {
     },
     { protect: true },
   );
+  const runCommandGroup = new oci.identity.DynamicGroup("run-command", {
+    compartmentId: TENANCY_OCID,
+    description: `run command`,
+    matchingRule: compartment.id.apply(
+      (id) => `instance.compartment.id = '${id}'`,
+    ),
+    name: `${PROJECT}-identity-dynamic-group-run-command`,
+  });
+
+  const runCommandPolicy = new oci.identity.Policy("run-command", {
+    compartmentId: compartment.id,
+    description: `run command`,
+    name: `${PROJECT}-identity-policy-run-command`,
+    statements: all([runCommandGroup.id, compartment.id]).apply(
+      ([groupId, compartmentId]) => [
+        `Allow dynamic-group id ${groupId} to use instance-agent-command-execution-family in compartment id ${compartmentId} where request.instance.id = target.instance.id`,
+      ],
+    ),
+  });
 
   return {
     authToken,
@@ -85,6 +105,8 @@ export function setUpFoundation() {
     managerMembership,
     managerPolicy,
     managers,
+    runCommandGroup,
+    runCommandPolicy,
     stateBucket,
   };
 }
