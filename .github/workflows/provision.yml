@@ -50,9 +50,7 @@ jobs:
           OCI_CLI_KEY_CONTENT: ${{ secrets.PRIVATE_KEY }}
         run: |
           OCI_CLI_KEY_CONTENT="${OCI_CLI_KEY_CONTENT//\\n/$'\n'}"
-          lookup_id() { oci "$@" --all --query 'data[].id' | jq -ers 'add | select(length == 1) | .[0] | strings | select(. != "")'; }
-          cid=$(lookup_id iam compartment list --compartment-id "$OCI_CLI_TENANCY" --name platform --lifecycle-state ACTIVE)
-          vm=$(lookup_id compute instance list --compartment-id "$cid" --display-name platform-instance-main --lifecycle-state RUNNING)
-          oci instance-agent command create --compartment-id "$cid" --timeout-in-seconds 30 --no-retry \
-            --target "$(jq -nc --arg id "$vm" '{instanceId:$id}')" \
-            --content '{"source":{"sourceType":"TEXT","text":"test -r /etc/os-release"}}' --query data.id --raw-output | grep '^ocid1\.'
+          cmd="ocid1.instanceagentcommand.oc1.${OCI_CLI_REGION}.amaaaaaabsyhd7qaulri245ub4bban4x3by5m4ql6qgt6hr67dflh4ibuzhq"
+          vm=$(oci instance-agent command get --command-id "$cmd" --query 'data.target."instance-id"' --raw-output)
+          oci instance-agent command-execution get --command-id "$cmd" --instance-id "${vm:?missing command target}" \
+            --query 'data.{delivery:"delivery-state",status:"lifecycle-state",exit_code:content."exit-code"}'
