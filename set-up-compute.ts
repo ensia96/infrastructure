@@ -1,63 +1,39 @@
-import { PROJECT } from "@/config";
-import { env } from "@/lib";
+import { INSTANCE_OPTIONS, PROJECT } from "@/config";
 import * as oci from "@pulumi/oci";
-import { all } from "@pulumi/pulumi";
 
 type SetUpComputeArgs = {
   compartment: oci.identity.Compartment;
+  mainNetworkSecurityGroup: oci.core.NetworkSecurityGroup;
+  privateSubnet: oci.core.Subnet;
+  volume: oci.core.Volume;
 };
 
-export function setUpCompute({ compartment }: SetUpComputeArgs) {
-  const importId = env("PULUMI_IMPORT_INSTANCE_ID");
-  const displayName = `${PROJECT}-instance-main`;
-  const instance = oci.core.getInstanceOutput({ instanceId: importId });
-  const existing = all([instance, compartment.id]).apply(
-    ([vm, compartmentId]) => {
-      if (
-        vm.compartmentId !== compartmentId ||
-        vm.displayName !== displayName ||
-        vm.state !== "RUNNING"
-      )
-        throw new Error("legacy instance import identity mismatch");
-      const [source] = vm.sourceDetails;
-      const [shape] = vm.shapeConfigs;
-      if (
-        !vm.availabilityDomain ||
-        !vm.shape ||
-        !shape ||
-        source?.sourceType !== "image" ||
-        !source.sourceId
-      )
-        throw new Error(
-          "legacy instance placement, shape and source image are required",
-        );
-      return {
-        availabilityDomain: vm.availabilityDomain,
-        shape: vm.shape,
-        shapeConfig: { memoryInGbs: shape.memoryInGbs, ocpus: shape.ocpus },
-        sourceDetails: {
-          sourceId: source.sourceId,
-          sourceType: source.sourceType,
-        },
-      };
-    },
-  );
-
+export function setUpCompute({
+  compartment,
+  mainNetworkSecurityGroup,
+  privateSubnet,
+  volume,
+}: SetUpComputeArgs) {
   const mainInstance = new oci.core.Instance(
     "main",
     {
-      availabilityDomain: existing.availabilityDomain,
+      agentConfig: INSTANCE_OPTIONS.AGENT_CONFIG,
+      availabilityDomain: volume.availabilityDomain,
       compartmentId: compartment.id,
-      displayName,
-      shape: existing.shape,
-      shapeConfig: existing.shapeConfig,
-      sourceDetails: existing.sourceDetails,
+      createVnicDetails: {
+        assignPublicIp: "false",
+        nsgIds: [mainNetworkSecurityGroup.id],
+        subnetId: privateSubnet.id,
+      },
+      displayName: `${PROJECT}-instance-main`,
+      launchVolumeAttachments: [
+        { type: "paravirtualized", volumeId: volume.id },
+      ],
+      shape: INSTANCE_OPTIONS.ARM.SHAPE,
+      shapeConfig: { memoryInGbs: 12, ocpus: 2 },
+      sourceDetails: INSTANCE_OPTIONS.ARM.SOURCE_DETAILS(compartment.id),
     },
-    {
-      additionalSecretOutputs: ["metadata", "extendedMetadata"],
-      ignoreChanges: ["metadata"],
-      import: importId,
-    },
+    { deleteBeforeReplace: true, replaceOnChanges: ["sourceDetails.sourceId"] },
   );
 
   return { mainInstance };
