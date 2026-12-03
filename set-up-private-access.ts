@@ -7,23 +7,29 @@ type SetUpPrivateAccessArgs = {
 };
 
 export function setUpPrivateAccess({ privateSubnet }: SetUpPrivateAccessArgs) {
-  const aclDocument = privateSubnet.cidrBlock.apply((cidr) =>
-    JSON.stringify({
-      acls: [{ action: "accept", dst: ["*:*"], src: ["*"] }],
-      autoApprovers: { routes: { [cidr]: [TAILSCALE_TAG] } },
-      ssh: [
-        {
-          action: "accept",
-          dst: ["autogroup:self", TAILSCALE_TAG],
-          src: ["autogroup:member"],
-          users: ["autogroup:nonroot"],
-        },
-      ],
-      tagOwners: { [TAILSCALE_TAG]: ["autogroup:member"] },
-    }),
-  );
-
-  const acl = new tailscale.Acl("main", { acl: aclDocument });
+  const acl = new tailscale.Acl("main", {
+    acl: privateSubnet.cidrBlock.apply((cidr) =>
+      JSON.stringify({
+        acls: [{ action: "accept", dst: ["*:*"], src: ["*"] }],
+        autoApprovers: { routes: { [cidr]: [TAILSCALE_TAG] } },
+        ssh: [
+          {
+            action: "accept",
+            dst: ["autogroup:self", TAILSCALE_TAG],
+            src: ["autogroup:member"],
+            users: ["autogroup:nonroot"],
+          },
+          {
+            action: "accept",
+            dst: [TAILSCALE_TAG],
+            src: [TAILSCALE_TAG],
+            users: ["autogroup:nonroot"],
+          },
+        ],
+        tagOwners: { [TAILSCALE_TAG]: ["autogroup:member"] },
+      }),
+    ),
+  });
 
   return { acl };
 }
