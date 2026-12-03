@@ -1,5 +1,6 @@
-import { PROJECT } from "@/config";
+import { PROJECT, TAILSCALE_TAG } from "@/config";
 import * as oci from "@pulumi/oci";
+import * as tailscale from "@pulumi/tailscale";
 
 type SetUpNetworkArgs = {
   compartment: oci.identity.Compartment;
@@ -129,7 +130,32 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
     { protect: true },
   );
 
+  const acl = new tailscale.Acl("main", {
+    acl: privateSubnet.cidrBlock.apply((cidr) =>
+      JSON.stringify({
+        acls: [{ action: "accept", dst: ["*:*"], src: ["*"] }],
+        autoApprovers: { routes: { [cidr]: [TAILSCALE_TAG] } },
+        ssh: [
+          {
+            action: "accept",
+            dst: ["autogroup:self", TAILSCALE_TAG],
+            src: ["autogroup:member"],
+            users: ["autogroup:nonroot"],
+          },
+          {
+            action: "accept",
+            dst: [TAILSCALE_TAG],
+            src: [TAILSCALE_TAG],
+            users: ["autogroup:nonroot"],
+          },
+        ],
+        tagOwners: { [TAILSCALE_TAG]: ["autogroup:member"] },
+      }),
+    ),
+  });
+
   return {
+    acl,
     internetGateway,
     mainNetworkSecurityGroup,
     natGateway,
