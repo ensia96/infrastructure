@@ -40,17 +40,3 @@ jobs:
           stack-name: main
           pulumi-version: 3.276.0
           upsert: true
-      - run: pipx install oci-cli==3.97.1
-      - shell: bash
-        env:
-          OCI_CLI_TENANCY: ${{ secrets.TENANCY_OCID }}
-          OCI_CLI_USER: ${{ secrets.USER_OCID }}
-          OCI_CLI_FINGERPRINT: ${{ secrets.FINGERPRINT }}
-          OCI_CLI_REGION: ${{ secrets.REGION }}
-          OCI_CLI_KEY_CONTENT: ${{ secrets.PRIVATE_KEY }}
-        run: |
-          OCI_CLI_KEY_CONTENT="${OCI_CLI_KEY_CONTENT//\\n/$'\n'}"
-          cmd="ocid1.instanceagentcommand.oc1.${OCI_CLI_REGION}.amaaaaaabsyhd7qaulri245ub4bban4x3by5m4ql6qgt6hr67dflh4ibuzhq"
-          vm=$(oci instance-agent command get --command-id "$cmd" --query 'data.target."instance-id"' --raw-output)
-          oci instance-agent command-execution get --command-id "$cmd" --instance-id "${vm:?missing command target}" \
-            --query 'data.{delivery:"delivery-state",status:"lifecycle-state",exit_code:content."exit-code"}'
