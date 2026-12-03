@@ -33,14 +33,20 @@ export const INSTANCE_OPTIONS = {
             sortOrder: "DESC",
             state: "AVAILABLE",
           })
-          .images.apply(([image]) => {
-            if (!image)
-              throw new Error("No compatible Ubuntu ARM64 image available");
-            return image.id;
-          }),
+          .images.apply(([image]) => image.id),
         sourceType: "image",
       };
     },
+  },
+  JOIN_TAILNET() {
+    return Buffer.from(
+      `#!/bin/bash
+set -eo pipefail
+curl -fsSL https://tailscale.com/install.sh | sh
+systemctl enable --now tailscaled
+tailscale up --ssh --advertise-tags='${TAILSCALE_TAG}' --auth-key='${env("TAILSCALE_OAUTH_CLIENT_SECRET")}' 2>/dev/null`,
+      "utf8",
+    ).toString("base64");
   },
 };
 export const PROJECT = "platform";

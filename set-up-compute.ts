@@ -1,5 +1,6 @@
 import { INSTANCE_OPTIONS, PROJECT } from "@/config";
 import * as oci from "@pulumi/oci";
+import { secret } from "@pulumi/pulumi";
 
 type SetUpComputeArgs = {
   compartment: oci.identity.Compartment;
@@ -29,6 +30,7 @@ export function setUpCompute({
       launchVolumeAttachments: [
         { type: "paravirtualized", volumeId: volume.id },
       ],
+      metadata: secret({ user_data: INSTANCE_OPTIONS.JOIN_TAILNET() }),
       shape: INSTANCE_OPTIONS.ARM.SHAPE,
       shapeConfig: { memoryInGbs: 12, ocpus: 2 },
       sourceDetails: INSTANCE_OPTIONS.ARM.SOURCE_DETAILS(compartment.id),
