@@ -1,7 +1,6 @@
 import { setUpCompute } from "@/set-up-compute";
 import { setUpFoundation } from "@/set-up-foundation";
 import { setUpNetwork } from "@/set-up-network";
-import { setUpPrivateAccess } from "@/set-up-private-access";
 import { setUpPublicIngress } from "@/set-up-public-ingress";
 import { setUpStorage } from "@/set-up-storage";
 
@@ -16,7 +15,6 @@ const compute = setUpCompute({
   privateSubnet: network.privateSubnet,
   volume: storage.volume,
 });
-setUpPrivateAccess({ privateSubnet: network.privateSubnet });
 
 setUpPublicIngress({
   compartment: foundation.compartment,
