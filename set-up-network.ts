@@ -7,15 +7,20 @@ type SetUpNetworkArgs = {
 };
 
 export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
-  const ociServices = oci.core.getServicesOutput({
-    filters: [
-      {
-        name: "name",
-        regex: true,
-        values: ["All .* Services In Oracle Services Network"],
-      },
-    ],
-  }).services;
+  const ociService = oci.core
+    .getServicesOutput({
+      filters: [
+        {
+          name: "name",
+          regex: true,
+          values: ["All .* Services In Oracle Services Network"],
+        },
+      ],
+    })
+    .services.apply(([service]) => {
+      if (!service) throw new Error("OCI service is required");
+      return service;
+    });
   const publicIp = new oci.core.PublicIp(
     "main",
     {
@@ -58,11 +63,7 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
   const serviceGateway = new oci.core.ServiceGateway("main", {
     compartmentId: compartment.id,
     displayName: `${PROJECT}-service-gateway`,
-    services: ociServices.apply((services) => {
-      const service = services[0];
-      if (!service) throw new Error("OCI service is required");
-      return [{ serviceId: service.id }];
-    }),
+    services: ociService.apply(({ id }) => [{ serviceId: id }]),
     vcnId: vcn.id,
   });
 
@@ -77,11 +78,7 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
         routeType: "STATIC",
       },
       {
-        destination: ociServices.apply((services) => {
-          const service = services[0];
-          if (!service) throw new Error("OCI service is required");
-          return service.cidrBlock;
-        }),
+        destination: ociService.apply(({ cidrBlock }) => cidrBlock),
         destinationType: "SERVICE_CIDR_BLOCK",
         networkEntityId: serviceGateway.id,
         routeType: "STATIC",
