@@ -29,11 +29,7 @@ export function setUpStorage({ compartment }: SetUpStorageArgs) {
       displayName: `${PROJECT}-volume-database`,
       sizeInGbs: "50",
     },
-    {
-      deleteBeforeReplace: true,
-      protect: true,
-      replaceOnChanges: ["displayName"],
-    },
+    { deleteBeforeReplace: true, protect: true },
   );
 
   return { containerRepository, volume };
