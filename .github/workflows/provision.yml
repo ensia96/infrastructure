@@ -40,21 +40,3 @@ jobs:
           stack-name: main
           pulumi-version: 3.276.0
           upsert: true
-      - env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.STATE_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATE_SECRET_KEY }}
-          AWS_DEFAULT_REGION: ap-seoul-1
-          AWS_ENDPOINT_URL: https://cnm7patunz1z.compat.objectstorage.ap-seoul-1.oraclecloud.com
-        run: |
-          aws configure set default.s3.addressing_style path
-          aws s3api list-objects-v2 --bucket platform-state --query 'Contents[].[Key,Size,LastModified]' --output text
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.STATE_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATE_SECRET_KEY }}
-          AWS_DEFAULT_REGION: ap-seoul-1
-          AWS_ENDPOINT_URL: https://cnm7patunz1z.compat.objectstorage.ap-seoul-1.oraclecloud.com
-        run: |
-          aws configure set default.s3.addressing_style path
-          aws s3api delete-object --bucket platform-state --key terraform.tfstate
-          aws s3api list-objects-v2 --bucket platform-state --query 'Contents[].[Key,Size,LastModified]' --output text

@@ -35,7 +35,7 @@ export function setUpCompute({
       shapeConfig: { memoryInGbs: 12, ocpus: 2 },
       sourceDetails: INSTANCE_OPTIONS.ARM.SOURCE_DETAILS(compartment.id),
     },
-    { deleteBeforeReplace: true, replaceOnChanges: ["sourceDetails.sourceId"] },
+    { deleteBeforeReplace: true, ignoreChanges: ["sourceDetails.sourceId"] },
   );
 
   return { mainInstance };

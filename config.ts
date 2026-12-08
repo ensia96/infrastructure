@@ -8,7 +8,7 @@ export const INSTANCE_OPTIONS = {
   AGENT_CONFIG: {
     pluginsConfigs: [
       { desiredState: "DISABLED", name: "Compute Instance Monitoring" },
-      { desiredState: "ENABLED", name: "Compute Instance Run Command" },
+      { desiredState: "DISABLED", name: "Compute Instance Run Command" },
       { desiredState: "DISABLED", name: "Vulnerability Scanning" },
     ],
   },
