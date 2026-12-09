@@ -1,11 +1,11 @@
-import { DOMAIN_NAME, PROJECT } from "@/config";
+import { DOMAIN_NAME } from "@/config";
 import * as cloudflare from "@pulumi/cloudflare";
 import * as oci from "@pulumi/oci";
 
 type SetUpPublicIngressArgs = {
   compartment: oci.identity.Compartment;
-  mainInstance: oci.core.Instance;
-  mainNetworkSecurityGroup: oci.core.NetworkSecurityGroup;
+  instance: oci.core.Instance;
+  instanceFirewall: oci.core.NetworkSecurityGroup;
   publicIp: oci.core.PublicIp;
   publicSubnet: oci.core.Subnet;
   vcn: oci.core.Vcn;
@@ -13,8 +13,8 @@ type SetUpPublicIngressArgs = {
 
 export function setUpPublicIngress({
   compartment,
-  mainInstance,
-  mainNetworkSecurityGroup,
+  instance,
+  instanceFirewall,
   publicIp,
   publicSubnet,
   vcn,
@@ -25,13 +25,14 @@ export function setUpPublicIngress({
   const cloudflareIpv4Cidrs = cloudflare
     .getIpRanges()
     .then(({ ipv4Cidrs }) => ipv4Cidrs);
-  const loadBalancerNetworkSecurityGroup = new oci.core.NetworkSecurityGroup(
-    "load-balancer",
+  const loadBalancerFirewall = new oci.core.NetworkSecurityGroup(
+    "firewall-load-balancer",
     {
       compartmentId: compartment.id,
-      displayName: `${PROJECT}-network-security-group-load-balancer`,
+      displayName: "firewall-load-balancer",
       vcnId: vcn.id,
     },
+    { aliases: [{ name: "load-balancer" }] },
   );
 
   const httpsLoadBalancerFromCloudflareRules = cloudflareIpv4Cidrs.then(
@@ -44,7 +45,7 @@ export function setUpPublicIngress({
               `https-load-balancer-from-cloudflare-${cidr}`,
               {
                 direction: "INGRESS",
-                networkSecurityGroupId: loadBalancerNetworkSecurityGroup.id,
+                networkSecurityGroupId: loadBalancerFirewall.id,
                 protocol: "6",
                 source: cidr,
                 sourceType: "CIDR_BLOCK",
@@ -53,56 +54,62 @@ export function setUpPublicIngress({
             ),
         ),
   );
-  const httpsMainFromLoadBalancerRule =
+  const httpsInstanceFromLoadBalancerRule =
     new oci.core.NetworkSecurityGroupSecurityRule(
-      "https-main-from-load-balancer",
+      "https-instance-from-load-balancer",
       {
         direction: "INGRESS",
-        networkSecurityGroupId: mainNetworkSecurityGroup.id,
+        networkSecurityGroupId: instanceFirewall.id,
         protocol: "6",
-        source: loadBalancerNetworkSecurityGroup.id,
+        source: loadBalancerFirewall.id,
         sourceType: "NETWORK_SECURITY_GROUP",
         tcpOptions: { destinationPortRange: { max: 443, min: 443 } },
       },
+      { aliases: [{ name: "https-main-from-load-balancer" }] },
     );
-  const networkLoadBalancer = new oci.networkloadbalancer.NetworkLoadBalancer(
-    "main",
+  const loadBalancer = new oci.networkloadbalancer.NetworkLoadBalancer(
+    "load-balancer",
     {
       compartmentId: compartment.id,
-      displayName: `${PROJECT}-network-load-balancer`,
+      displayName: "load-balancer",
       isPrivate: false,
-      networkSecurityGroupIds: [loadBalancerNetworkSecurityGroup.id],
+      networkSecurityGroupIds: [loadBalancerFirewall.id],
       reservedIps: [{ id: publicIp.id }],
       subnetId: publicSubnet.id,
     },
+    { aliases: [{ name: "main" }], deleteBeforeReplace: true },
   );
   const zone = new cloudflare.Zone(
-    "main",
+    "zone",
     { account: cloudflareAccount, name: DOMAIN_NAME },
-    { protect: true },
+    { aliases: [{ name: "main" }], protect: true },
   );
 
   const apiDevRecord = new cloudflare.DnsRecord("api-dev", {
     content: publicIp.ipAddress,
-    name: `dev-api.${DOMAIN_NAME}`,
+    name: `api-dev.${DOMAIN_NAME}`,
     proxied: true,
     ttl: 1,
     type: "A",
     zoneId: zone.id,
   });
-  const apiMainRecord = new cloudflare.DnsRecord("api-main", {
-    content: publicIp.ipAddress,
-    name: `api.${DOMAIN_NAME}`,
-    proxied: true,
-    ttl: 1,
-    type: "A",
-    zoneId: zone.id,
-  });
+  const apiRecord = new cloudflare.DnsRecord(
+    "api",
+    {
+      content: publicIp.ipAddress,
+      name: `api.${DOMAIN_NAME}`,
+      proxied: true,
+      ttl: 1,
+      type: "A",
+      zoneId: zone.id,
+    },
+    { aliases: [{ name: "api-main" }] },
+  );
   const httpsBackendSet = new oci.networkloadbalancer.BackendSet("https", {
     healthChecker: { protocol: "TCP" },
     isPreserveSource: false,
     name: "https",
-    networkLoadBalancerId: networkLoadBalancer.id,
+    networkLoadBalancerId: loadBalancer.id,
     policy: "FIVE_TUPLE",
   });
   const secureMode = new cloudflare.ZoneSetting("secure-mode", {
@@ -133,28 +140,28 @@ export function setUpPublicIngress({
 
   const httpsBackend = new oci.networkloadbalancer.Backend("https", {
     backendSetName: httpsBackendSet.name,
-    networkLoadBalancerId: networkLoadBalancer.id,
+    networkLoadBalancerId: loadBalancer.id,
     port: 443,
-    targetId: mainInstance.id,
+    targetId: instance.id,
   });
   const httpsListener = new oci.networkloadbalancer.Listener("https", {
     defaultBackendSetName: httpsBackendSet.name,
     name: "https",
-    networkLoadBalancerId: networkLoadBalancer.id,
+    networkLoadBalancerId: loadBalancer.id,
     port: 443,
     protocol: "TCP",
   });
 
   return {
     apiDevRecord,
-    apiMainRecord,
+    apiRecord,
     httpsBackend,
     httpsBackendSet,
     httpsListener,
     httpsLoadBalancerFromCloudflareRules,
-    httpsMainFromLoadBalancerRule,
-    loadBalancerNetworkSecurityGroup,
-    networkLoadBalancer,
+    httpsInstanceFromLoadBalancerRule,
+    loadBalancer,
+    loadBalancerFirewall,
     secureMode,
     securityLevel,
     sslMode,

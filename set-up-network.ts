@@ -1,4 +1,4 @@
-import { PROJECT, TAILSCALE_TAG } from "@/config";
+import { TAILSCALE_TAG } from "@/config";
 import * as oci from "@pulumi/oci";
 import * as tailscale from "@pulumi/tailscale";
 
@@ -22,123 +22,167 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
       return service;
     });
   const publicIp = new oci.core.PublicIp(
-    "main",
+    "ip-public",
     {
       compartmentId: compartment.id,
-      displayName: `${PROJECT}-public-ip`,
+      displayName: "ip-public",
       lifetime: "RESERVED",
     },
-    { ignoreChanges: ["privateIpId"], protect: true },
+    {
+      aliases: [{ name: "main" }],
+      ignoreChanges: ["privateIpId"],
+      protect: true,
+    },
   );
-  const vcn = new oci.core.Vcn("main", {
-    cidrBlocks: ["10.0.0.0/16"],
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-vcn`,
-    dnsLabel: PROJECT,
-  });
+  const vcn = new oci.core.Vcn(
+    "network",
+    {
+      cidrBlocks: ["10.0.0.0/16"],
+      compartmentId: compartment.id,
+      displayName: "network",
+      dnsLabel: "network",
+    },
+    { aliases: [{ name: "main" }] },
+  );
 
-  const internetGateway = new oci.core.InternetGateway("main", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-internet-gateway`,
-    vcnId: vcn.id,
-  });
-  const mainNetworkSecurityGroup = new oci.core.NetworkSecurityGroup("main", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-network-security-group-main`,
-    vcnId: vcn.id,
-  });
-  const natGateway = new oci.core.NatGateway("main", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-nat-gateway`,
-    vcnId: vcn.id,
-  });
-  const serviceGateway = new oci.core.ServiceGateway("main", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-service-gateway`,
-    services: ociService.apply(({ id }) => [{ serviceId: id }]),
-    vcnId: vcn.id,
-  });
+  const internetGateway = new oci.core.InternetGateway(
+    "gateway-internet",
+    {
+      compartmentId: compartment.id,
+      displayName: "gateway-internet",
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "main" }] },
+  );
+  const instanceFirewall = new oci.core.NetworkSecurityGroup(
+    "firewall-instance",
+    {
+      compartmentId: compartment.id,
+      displayName: "firewall-instance",
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "main" }] },
+  );
+  const natGateway = new oci.core.NatGateway(
+    "gateway-nat",
+    {
+      compartmentId: compartment.id,
+      displayName: "gateway-nat",
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "main" }] },
+  );
+  const serviceGateway = new oci.core.ServiceGateway(
+    "gateway-service",
+    {
+      compartmentId: compartment.id,
+      displayName: "gateway-service",
+      services: ociService.apply(({ id }) => [{ serviceId: id }]),
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "main" }] },
+  );
 
-  const privateRouteTable = new oci.core.RouteTable("private", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-route-table-private`,
-    routeRules: [
-      {
-        destination: "0.0.0.0/0",
-        destinationType: "CIDR_BLOCK",
-        networkEntityId: natGateway.id,
-        routeType: "STATIC",
-      },
-      {
-        destination: ociService.apply(({ cidrBlock }) => cidrBlock),
-        destinationType: "SERVICE_CIDR_BLOCK",
-        networkEntityId: serviceGateway.id,
-        routeType: "STATIC",
-      },
-    ],
-    vcnId: vcn.id,
-  });
-  const publicRouteTable = new oci.core.RouteTable("public", {
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-route-table-public`,
-    routeRules: [
-      {
-        destination: "0.0.0.0/0",
-        destinationType: "CIDR_BLOCK",
-        networkEntityId: internetGateway.id,
-        routeType: "STATIC",
-      },
-    ],
-    vcnId: vcn.id,
-  });
+  const privateRouteTable = new oci.core.RouteTable(
+    "route-table-private",
+    {
+      compartmentId: compartment.id,
+      displayName: "route-table-private",
+      routeRules: [
+        {
+          destination: "0.0.0.0/0",
+          destinationType: "CIDR_BLOCK",
+          networkEntityId: natGateway.id,
+          routeType: "STATIC",
+        },
+        {
+          destination: ociService.apply(({ cidrBlock }) => cidrBlock),
+          destinationType: "SERVICE_CIDR_BLOCK",
+          networkEntityId: serviceGateway.id,
+          routeType: "STATIC",
+        },
+      ],
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "private" }] },
+  );
+  const publicRouteTable = new oci.core.RouteTable(
+    "route-table-public",
+    {
+      compartmentId: compartment.id,
+      displayName: "route-table-public",
+      routeRules: [
+        {
+          destination: "0.0.0.0/0",
+          destinationType: "CIDR_BLOCK",
+          networkEntityId: internetGateway.id,
+          routeType: "STATIC",
+        },
+      ],
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "public" }] },
+  );
 
-  const privateSubnet = new oci.core.Subnet("private", {
-    cidrBlock: "10.0.10.0/24",
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-subnet-private`,
-    dnsLabel: "private",
-    prohibitPublicIpOnVnic: true,
-    routeTableId: privateRouteTable.id,
-    vcnId: vcn.id,
-  });
-  const publicSubnet = new oci.core.Subnet("public", {
-    cidrBlock: "10.0.1.0/24",
-    compartmentId: compartment.id,
-    displayName: `${PROJECT}-subnet-public`,
-    dnsLabel: "public",
-    prohibitPublicIpOnVnic: false,
-    routeTableId: publicRouteTable.id,
-    vcnId: vcn.id,
-  });
+  const privateSubnet = new oci.core.Subnet(
+    "subnet-private",
+    {
+      cidrBlock: "10.0.10.0/24",
+      compartmentId: compartment.id,
+      displayName: "subnet-private",
+      dnsLabel: "private",
+      prohibitPublicIpOnVnic: true,
+      routeTableId: privateRouteTable.id,
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "private" }] },
+  );
+  const publicSubnet = new oci.core.Subnet(
+    "subnet-public",
+    {
+      cidrBlock: "10.0.1.0/24",
+      compartmentId: compartment.id,
+      displayName: "subnet-public",
+      dnsLabel: "public",
+      prohibitPublicIpOnVnic: false,
+      routeTableId: publicRouteTable.id,
+      vcnId: vcn.id,
+    },
+    { aliases: [{ name: "public" }] },
+  );
 
-  const acl = new tailscale.Acl("main", {
-    acl: privateSubnet.cidrBlock.apply((cidr) =>
-      JSON.stringify({
-        acls: [{ action: "accept", dst: ["*:*"], src: ["*"] }],
-        autoApprovers: { routes: { [cidr]: [TAILSCALE_TAG] } },
-        ssh: [
-          {
-            action: "accept",
-            dst: ["autogroup:self", TAILSCALE_TAG],
-            src: ["autogroup:member"],
-            users: ["autogroup:nonroot"],
-          },
-          {
-            action: "accept",
-            dst: [TAILSCALE_TAG],
-            src: [TAILSCALE_TAG],
-            users: ["autogroup:nonroot"],
-          },
-        ],
-        tagOwners: { [TAILSCALE_TAG]: ["autogroup:member"] },
-      }),
-    ),
-  });
+  const acl = new tailscale.Acl(
+    "acl",
+    {
+      acl: privateSubnet.cidrBlock.apply((cidr) =>
+        JSON.stringify({
+          acls: [{ action: "accept", dst: ["*:*"], src: ["*"] }],
+          autoApprovers: { routes: { [cidr]: [TAILSCALE_TAG] } },
+          ssh: [
+            {
+              action: "accept",
+              dst: ["autogroup:self", TAILSCALE_TAG],
+              src: ["autogroup:member"],
+              users: ["autogroup:nonroot"],
+            },
+            {
+              action: "accept",
+              dst: [TAILSCALE_TAG],
+              src: [TAILSCALE_TAG],
+              users: ["autogroup:nonroot"],
+            },
+          ],
+          tagOwners: { [TAILSCALE_TAG]: ["autogroup:member"] },
+        }),
+      ),
+    },
+    { aliases: [{ name: "main" }] },
+  );
 
   return {
     acl,
     internetGateway,
-    mainNetworkSecurityGroup,
+    instanceFirewall,
     natGateway,
     privateRouteTable,
     privateSubnet,

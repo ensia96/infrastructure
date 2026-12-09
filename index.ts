@@ -11,15 +11,15 @@ const storage = setUpStorage({ compartment: foundation.compartment });
 
 const compute = setUpCompute({
   compartment: foundation.compartment,
-  mainNetworkSecurityGroup: network.mainNetworkSecurityGroup,
+  instanceFirewall: network.instanceFirewall,
   privateSubnet: network.privateSubnet,
   volume: storage.volume,
 });
 
 setUpPublicIngress({
   compartment: foundation.compartment,
-  mainInstance: compute.mainInstance,
-  mainNetworkSecurityGroup: network.mainNetworkSecurityGroup,
+  instance: compute.instance,
+  instanceFirewall: network.instanceFirewall,
   publicIp: network.publicIp,
   publicSubnet: network.publicSubnet,
   vcn: network.vcn,

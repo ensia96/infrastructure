@@ -1,32 +1,32 @@
-import { INSTANCE_OPTIONS, PROJECT } from "@/config";
+import { INSTANCE_OPTIONS } from "@/config";
 import * as oci from "@pulumi/oci";
 import { secret } from "@pulumi/pulumi";
 
 type SetUpComputeArgs = {
   compartment: oci.identity.Compartment;
-  mainNetworkSecurityGroup: oci.core.NetworkSecurityGroup;
+  instanceFirewall: oci.core.NetworkSecurityGroup;
   privateSubnet: oci.core.Subnet;
   volume: oci.core.Volume;
 };
 
 export function setUpCompute({
   compartment,
-  mainNetworkSecurityGroup,
+  instanceFirewall,
   privateSubnet,
   volume,
 }: SetUpComputeArgs) {
-  const mainInstance = new oci.core.Instance(
-    "main",
+  const instance = new oci.core.Instance(
+    "instance",
     {
       agentConfig: INSTANCE_OPTIONS.AGENT_CONFIG,
       availabilityDomain: volume.availabilityDomain,
       compartmentId: compartment.id,
       createVnicDetails: {
         assignPublicIp: "false",
-        nsgIds: [mainNetworkSecurityGroup.id],
+        nsgIds: [instanceFirewall.id],
         subnetId: privateSubnet.id,
       },
-      displayName: `${PROJECT}-instance-main`,
+      displayName: "instance",
       launchVolumeAttachments: [
         { type: "paravirtualized", volumeId: volume.id },
       ],
@@ -35,8 +35,12 @@ export function setUpCompute({
       shapeConfig: { memoryInGbs: 12, ocpus: 2 },
       sourceDetails: INSTANCE_OPTIONS.ARM.SOURCE_DETAILS(compartment.id),
     },
-    { deleteBeforeReplace: true, ignoreChanges: ["sourceDetails.sourceId"] },
+    {
+      aliases: [{ name: "main" }],
+      deleteBeforeReplace: true,
+      ignoreChanges: ["sourceDetails.sourceId"],
+    },
   );
 
-  return { mainInstance };
+  return { instance };
 }

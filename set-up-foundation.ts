@@ -1,79 +1,91 @@
-import { EMAIL, PROJECT, TENANCY_OCID } from "@/config";
+import { DOMAIN_NAME, EMAIL, TENANCY_OCID } from "@/config";
 import * as oci from "@pulumi/oci";
 
 export function setUpFoundation() {
-  const budget = new oci.budget.Budget("main", {
-    amount: 1,
-    compartmentId: TENANCY_OCID,
-    resetPeriod: "MONTHLY",
-    targets: [TENANCY_OCID],
-    targetType: "COMPARTMENT",
-  });
+  const budget = new oci.budget.Budget(
+    "budget",
+    {
+      amount: 1,
+      compartmentId: TENANCY_OCID,
+      resetPeriod: "MONTHLY",
+      targets: [TENANCY_OCID],
+      targetType: "COMPARTMENT",
+    },
+    { aliases: [{ name: "main" }] },
+  );
   const compartment = new oci.identity.Compartment(
-    "main",
-    { compartmentId: TENANCY_OCID, description: PROJECT, name: PROJECT },
-    { protect: true },
+    "compartment",
+    {
+      compartmentId: TENANCY_OCID,
+      description: "infrastructure",
+      name: "infrastructure",
+    },
+    { aliases: [{ name: "main" }], protect: true },
   );
   const manager = new oci.identity.User(
-    "manager",
+    "user-manager",
     {
       compartmentId: TENANCY_OCID,
-      description: `manage ${PROJECT}`,
-      email: `${PROJECT}@terraform.com`,
-      name: `${PROJECT}-identity-user-manager`,
+      description: "manage infrastructure",
+      email: `manager@${DOMAIN_NAME}`,
+      name: "user-manager",
     },
-    { protect: true },
+    { aliases: [{ name: "manager" }], protect: true },
   );
   const managers = new oci.identity.Group(
-    "managers",
+    "group-manager",
     {
       compartmentId: TENANCY_OCID,
-      description: `manage ${PROJECT}`,
-      name: `${PROJECT}-identity-group-managers`,
+      description: "manage infrastructure",
+      name: "group-manager",
     },
-    { protect: true },
+    { aliases: [{ name: "managers" }], protect: true },
   );
   const stateBucket = new oci.objectstorage.Bucket(
-    "state",
+    "bucket-state",
     {
       compartmentId: TENANCY_OCID,
-      name: `${PROJECT}-state`,
+      name: "platform-state",
       namespace: "cnm7patunz1z",
     },
-    { protect: true },
+    { aliases: [{ name: "state" }], protect: true },
   );
 
   const authToken = new oci.identity.AuthToken(
-    "application",
+    "auth-token-application",
     {
-      description: `${PROJECT}-auth-token-application`,
+      description: "auth-token-application",
       userId: manager.id,
     },
-    { protect: true },
+    { aliases: [{ name: "application" }], protect: true },
   );
-  const budgetAlert = new oci.budget.Rule("main", {
-    budgetId: budget.id,
-    recipients: EMAIL,
-    threshold: 1,
-    thresholdType: "PERCENTAGE",
-    type: "FORECAST",
-  });
+  const budgetAlert = new oci.budget.Rule(
+    "alert",
+    {
+      budgetId: budget.id,
+      recipients: EMAIL,
+      threshold: 1,
+      thresholdType: "PERCENTAGE",
+      type: "FORECAST",
+    },
+    { aliases: [{ name: "main" }] },
+  );
   const managerMembership = new oci.identity.UserGroupMembership(
-    "manager",
+    "membership-manager",
     { groupId: managers.id, userId: manager.id },
-    { protect: true },
+    { aliases: [{ name: "manager" }], protect: true },
   );
   const managerPolicy = new oci.identity.Policy(
-    "manager",
+    "policy-manager",
     {
       compartmentId: TENANCY_OCID,
-      description: `manage ${PROJECT}`,
-      name: `${PROJECT}-identity-policy-manager`,
+      description: "manage infrastructure",
+      name: "policy-manager",
       statements: managers.name.apply((name) => [
         `Allow group ${name} to manage all-resources in tenancy`,
       ]),
     },
-    { protect: true },
+    { aliases: [{ name: "manager" }], protect: true },
   );
 
   return {

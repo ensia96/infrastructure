@@ -49,6 +49,5 @@ tailscale up --ssh --advertise-tags='${TAILSCALE_TAG}' --auth-key='${env("TAILSC
     ).toString("base64");
   },
 };
-export const PROJECT = "platform";
-export const TAILSCALE_TAG = "tag:main";
+export const TAILSCALE_TAG = "tag:instance";
 export const TENANCY_OCID = env("OCI_TENANCY_OCID");
