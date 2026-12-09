@@ -24,3 +24,5 @@ setUpPublicIngress({
   publicSubnet: network.publicSubnet,
   vcn: network.vcn,
 });
+
+export const managerUserId = foundation.manager.id;
