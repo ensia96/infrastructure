@@ -59,6 +59,11 @@ export function setUpFoundation() {
     },
     { protect: true },
   );
+  const apiKey = new oci.identity.ApiKey(
+    "api-key-manager",
+    { keyValue: MANAGER_PUBLIC_KEY, userId: manager.id },
+    { protect: true },
+  );
   const budgetAlert = new oci.budget.Rule(
     "alert",
     {
@@ -117,6 +122,7 @@ export function setUpFoundation() {
   });
 
   return {
+    apiKey,
     authToken,
     budget,
     budgetAlert,
