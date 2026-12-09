@@ -1,4 +1,4 @@
-import { PROJECT, TENANCY_OCID } from "@/config";
+import { TENANCY_OCID } from "@/config";
 import * as oci from "@pulumi/oci";
 
 type SetUpStorageArgs = {
@@ -7,16 +7,24 @@ type SetUpStorageArgs = {
 
 export function setUpStorage({ compartment }: SetUpStorageArgs) {
   const containerRepository = new oci.artifacts.ContainerRepository(
-    "application",
+    "repository-application",
     {
       compartmentId: compartment.id,
-      displayName: `${PROJECT}-repository-application`,
+      displayName: "repository-application",
       isPublic: true,
     },
     { protect: true },
   );
+  const legacyContainerRepository = new oci.artifacts.ContainerRepository(
+    "application",
+    {
+      compartmentId: compartment.id,
+      displayName: "platform-repository-application",
+      isPublic: true,
+    },
+  );
   const volume = new oci.core.Volume(
-    "main",
+    "volume-database",
     {
       availabilityDomain: oci.identity
         .getAvailabilityDomainsOutput({ compartmentId: TENANCY_OCID })
@@ -26,11 +34,11 @@ export function setUpStorage({ compartment }: SetUpStorageArgs) {
           return domain.name;
         }),
       compartmentId: compartment.id,
-      displayName: `${PROJECT}-volume-database`,
+      displayName: "volume-database",
       sizeInGbs: "50",
     },
-    { deleteBeforeReplace: true, protect: true },
+    { aliases: [{ name: "main" }], deleteBeforeReplace: true, protect: true },
   );
 
-  return { containerRepository, volume };
+  return { containerRepository, legacyContainerRepository, volume };
 }

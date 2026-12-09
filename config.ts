@@ -49,6 +49,14 @@ tailscale up --ssh --advertise-tags='${TAILSCALE_TAG}' --auth-key='${env("TAILSC
     ).toString("base64");
   },
 };
-export const PROJECT = "platform";
-export const TAILSCALE_TAG = "tag:main";
+export const MANAGER_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzpWpZIzB7x4q9M3LK41a
+KekI1RdAeczzmAo6e3tMlMu5iU6ZmmeRoZKpvR1BZc0FFaYBvUKmWH5kjr7dAzdq
+1bEXoUGrBBa+Dk5bqYMKVizLQKedZddbLCnG1sFxCT7dJm6bqVrQVMarV+maiN2Q
+GbC754oFR7YIhVDj9lkM2cx6fpT/SjehSbK4coxyzk09QG/37cbrVtGFsU7KQ0yY
+gtGbfEPI4HW1pa2cV1MEz8yoawl7ZHKvD8nx/eHr64TrI1awBgD5Du3lO+dUl/wB
+zO0GvQxjJNmakT6viOhDHfdlLhjMu1GbJrI0lxAJibNn0/nPCH2fXYCRW+1b5xcW
+DQIDAQAB
+-----END PUBLIC KEY-----`;
+export const TAILSCALE_TAG = "tag:instance";
 export const TENANCY_OCID = env("OCI_TENANCY_OCID");
