@@ -13,7 +13,15 @@ export function setUpStorage({ compartment }: SetUpStorageArgs) {
       displayName: "repository-application",
       isPublic: true,
     },
-    { aliases: [{ name: "application" }], protect: true },
+    { protect: true },
+  );
+  const legacyContainerRepository = new oci.artifacts.ContainerRepository(
+    "application",
+    {
+      compartmentId: compartment.id,
+      displayName: "platform-repository-application",
+      isPublic: true,
+    },
   );
   const volume = new oci.core.Volume(
     "volume-database",
@@ -32,5 +40,5 @@ export function setUpStorage({ compartment }: SetUpStorageArgs) {
     { aliases: [{ name: "main" }], deleteBeforeReplace: true, protect: true },
   );
 
-  return { containerRepository, volume };
+  return { containerRepository, legacyContainerRepository, volume };
 }
