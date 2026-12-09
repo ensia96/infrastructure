@@ -32,7 +32,6 @@ export function setUpPublicIngress({
       displayName: "firewall-load-balancer",
       vcnId: vcn.id,
     },
-    { aliases: [{ name: "load-balancer" }] },
   );
 
   const httpsLoadBalancerFromCloudflareRules = cloudflareIpv4Cidrs.then(
@@ -65,7 +64,6 @@ export function setUpPublicIngress({
         sourceType: "NETWORK_SECURITY_GROUP",
         tcpOptions: { destinationPortRange: { max: 443, min: 443 } },
       },
-      { aliases: [{ name: "https-main-from-load-balancer" }] },
     );
   const loadBalancer = new oci.networkloadbalancer.NetworkLoadBalancer(
     "load-balancer",
@@ -77,12 +75,12 @@ export function setUpPublicIngress({
       reservedIps: [{ id: publicIp.id }],
       subnetId: publicSubnet.id,
     },
-    { aliases: [{ name: "main" }], deleteBeforeReplace: true },
+    { deleteBeforeReplace: true },
   );
   const zone = new cloudflare.Zone(
     "zone",
     { account: cloudflareAccount, name: DOMAIN_NAME },
-    { aliases: [{ name: "main" }], protect: true },
+    { protect: true },
   );
 
   const apiDevRecord = new cloudflare.DnsRecord("api-dev", {
@@ -93,18 +91,14 @@ export function setUpPublicIngress({
     type: "A",
     zoneId: zone.id,
   });
-  const apiRecord = new cloudflare.DnsRecord(
-    "api",
-    {
-      content: publicIp.ipAddress,
-      name: `api.${DOMAIN_NAME}`,
-      proxied: true,
-      ttl: 1,
-      type: "A",
-      zoneId: zone.id,
-    },
-    { aliases: [{ name: "api-main" }] },
-  );
+  const apiRecord = new cloudflare.DnsRecord("api", {
+    content: publicIp.ipAddress,
+    name: `api.${DOMAIN_NAME}`,
+    proxied: true,
+    ttl: 1,
+    type: "A",
+    zoneId: zone.id,
+  });
   const httpsBackendSet = new oci.networkloadbalancer.BackendSet("https", {
     healthChecker: { protocol: "TCP" },
     isPreserveSource: false,
