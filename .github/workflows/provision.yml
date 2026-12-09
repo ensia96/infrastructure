@@ -39,4 +39,5 @@ jobs:
           command: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'up' || 'preview' }}
           stack-name: main
           pulumi-version: 3.276.0
+          refresh: ${{ github.event_name == 'pull_request' }}
           upsert: true
