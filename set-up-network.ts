@@ -30,31 +30,23 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
     },
     { ignoreChanges: ["privateIpId"], protect: true },
   );
-  const vcn = new oci.core.Vcn(
-    "main",
-    {
-      cidrBlocks: ["10.0.0.0/16"],
-      compartmentId: compartment.id,
-      displayName: `${PROJECT}-vcn`,
-      dnsLabel: PROJECT,
-    },
-    { protect: true },
-  );
+  const vcn = new oci.core.Vcn("main", {
+    cidrBlocks: ["10.0.0.0/16"],
+    compartmentId: compartment.id,
+    displayName: `${PROJECT}-vcn`,
+    dnsLabel: PROJECT,
+  });
 
   const internetGateway = new oci.core.InternetGateway("main", {
     compartmentId: compartment.id,
     displayName: `${PROJECT}-internet-gateway`,
     vcnId: vcn.id,
   });
-  const mainNetworkSecurityGroup = new oci.core.NetworkSecurityGroup(
-    "main",
-    {
-      compartmentId: compartment.id,
-      displayName: `${PROJECT}-network-security-group-main`,
-      vcnId: vcn.id,
-    },
-    { protect: true },
-  );
+  const mainNetworkSecurityGroup = new oci.core.NetworkSecurityGroup("main", {
+    compartmentId: compartment.id,
+    displayName: `${PROJECT}-network-security-group-main`,
+    vcnId: vcn.id,
+  });
   const natGateway = new oci.core.NatGateway("main", {
     compartmentId: compartment.id,
     displayName: `${PROJECT}-nat-gateway`,
@@ -100,32 +92,24 @@ export function setUpNetwork({ compartment }: SetUpNetworkArgs) {
     vcnId: vcn.id,
   });
 
-  const privateSubnet = new oci.core.Subnet(
-    "private",
-    {
-      cidrBlock: "10.0.10.0/24",
-      compartmentId: compartment.id,
-      displayName: `${PROJECT}-subnet-private`,
-      dnsLabel: "private",
-      prohibitPublicIpOnVnic: true,
-      routeTableId: privateRouteTable.id,
-      vcnId: vcn.id,
-    },
-    { protect: true },
-  );
-  const publicSubnet = new oci.core.Subnet(
-    "public",
-    {
-      cidrBlock: "10.0.1.0/24",
-      compartmentId: compartment.id,
-      displayName: `${PROJECT}-subnet-public`,
-      dnsLabel: "public",
-      prohibitPublicIpOnVnic: false,
-      routeTableId: publicRouteTable.id,
-      vcnId: vcn.id,
-    },
-    { protect: true },
-  );
+  const privateSubnet = new oci.core.Subnet("private", {
+    cidrBlock: "10.0.10.0/24",
+    compartmentId: compartment.id,
+    displayName: `${PROJECT}-subnet-private`,
+    dnsLabel: "private",
+    prohibitPublicIpOnVnic: true,
+    routeTableId: privateRouteTable.id,
+    vcnId: vcn.id,
+  });
+  const publicSubnet = new oci.core.Subnet("public", {
+    cidrBlock: "10.0.1.0/24",
+    compartmentId: compartment.id,
+    displayName: `${PROJECT}-subnet-public`,
+    dnsLabel: "public",
+    prohibitPublicIpOnVnic: false,
+    routeTableId: publicRouteTable.id,
+    vcnId: vcn.id,
+  });
 
   const acl = new tailscale.Acl("main", {
     acl: privateSubnet.cidrBlock.apply((cidr) =>
